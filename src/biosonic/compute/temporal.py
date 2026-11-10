@@ -29,7 +29,7 @@ def amplitude_envelope(
         n_out : Optional[int]
             The number of points in the output envelope. If `None`, the output length is the same as the input length.
         avoid_zero_values : Optional[bool]
-            If `True`, replaces zero values with 1e-10 after applying Hilbert transform and removing leading and trailing zeros.
+            If `True`, replaces zero values with machine epsilon after applying Hilbert transform and removing leading and trailing zeros.
             Defaults to `False`
         silence_threshold : Optional[float]
             If None, leading and trailing silences (zeros) in the audio signal will be removed before calculating duration.
@@ -86,7 +86,7 @@ def amplitude_envelope(
     envelope: np.ndarray = sp_signal.envelope(data, n_out=n_out)[0]
 
     if avoid_zero_values:
-        envelope = np.where(envelope < 1e-10, 1e-10, envelope)
+        envelope = np.where(envelope < np.finfo(float).eps, np.finfo(float).eps, envelope)
 
     if return_indices:
         return envelope, (start_sample, end_sample)

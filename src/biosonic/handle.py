@@ -34,7 +34,6 @@ class AudioSignal:  # to avoid name conflict with scipy signal module
         assert isinstance(data, (np.ndarray, list, tuple)), "'data' must be array-like"
         assert len(data) > 0, "'data' must not be empty"
 
-        #
         max_abs = np.max(np.abs(data))
         if max_abs > 1.0:
             data = data / max_abs

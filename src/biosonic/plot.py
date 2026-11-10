@@ -23,10 +23,13 @@ from .handle import AudioSignal
 
 def plot_spectrogram(
         signal: Union[AudioSignal, Tuple[np.ndarray, np.ndarray, np.ndarray]],
+        n_fft: Optional[int] = None,
         db_scale: bool = True,
+        db_ref: Optional[float] = None,
+        ref_Pa: Literal["max", "1 uPa", "20 uPa"] = "max",
         cmap: str = 'binary',
         title: Optional[str] = None,
-        db_ref: Optional[float] = None,
+        colorbar_label: Optional[str] = None,
         dynamic_range: Optional[float] = 100,
         flim: Optional[Tuple[float, float]] = None,
         tlim: Optional[Tuple[float, float]] = None,
@@ -49,14 +52,21 @@ def plot_spectrogram(
     ----------
     signal : Union[Signal, Tuple[np.ndarray, np.ndarray, np.ndarray]]
         Input signal object containing data and sampling rate, or precomputed spectrogram tuple (S, t, f).
+    n_fft : int, optional
+        Length of the FFT used for the spectrogram. If None, defaults to `window_length`.
     db_scale : bool, optional
         Whether to convert the spectrogram to decibel scale. Default is True.
+    db_ref : float or None
+        Reference for dB scaling (max if None). 
+        Treated as the clipping level of the recording system in dB re 1V/`ref_Pa`.
+    ref_Pa : {"max", "1 uPa", "20 uPa"}, optional
+        Reference for dB/Pa conversion. Either "max", "1 uPa", or "20 uPa". If not "max", `db_ref` must be provided. Default is "max".
     cmap : str, optional
         Colormap for the spectrogram.
     title : str, optional
         Title of the plot. If None, title is generated based on 'freq_scale'.
-    db_ref : float or None
-        Reference for dB scaling (max if None).
+    colorbar_label : str, optional
+        Label for the colorbar. If None, defaults to "Amplitude [dB re max]" if db_scale is True, else "Magnitude".
     dynamic_range : float or None, optional
         Clip values below (max_dB - dynamic_range) after dB conversion. Set to None if no clipping is desired.
         Useful for suppressing low-amplitude noise. Default is 100.
@@ -103,11 +113,15 @@ def plot_spectrogram(
             raise ValueError("sr must be provided when passing a signal array.")
         Sx, t, f = spectrogram(
             signal,
+            n_fft=n_fft,
             window_length=window_length,
             window=window,
             overlap=overlap,
             noisereduction=noisereduction,
-            complex_output=False
+            complex_output=False,
+            db_scale=db_scale,
+            clipping_level=db_ref,
+            ref=ref_Pa
         )
 
     else:
@@ -125,16 +139,13 @@ def plot_spectrogram(
 
         f = f_centers
         # Sx : np.ndarray = np.einsum("...ft,mf->...mt", Sx, fb, optimize=True)
-        Sx = fb @ Sx
+        Sx = np.dot(fb, Sx)
 
-    # Apply dB scale
-    if db_scale:
-        ref = np.max(Sx) if db_ref is None else db_ref
-        Sx = 20 * np.log10(Sx / ref + 1e-30)  # add small value to avoid log(0)
-
-        if dynamic_range is not None:
-            if dynamic_range is not None:
-                Sx = np.maximum(Sx, -dynamic_range)
+    # apply dynamic range clipping
+    if dynamic_range is not None:
+        if not db_scale:
+            raise ValueError("Dynamic range clipping is only applicable when db_scale is True.")
+        Sx = np.maximum(Sx, -dynamic_range)
 
     # Apply frequency limits
     if flim is not None and freq_scale in ("linear", "log"):  # already handled in mel case
@@ -176,7 +187,8 @@ def plot_spectrogram(
     ax.set_title(title)
 
     if show_amplitude_bar:
-        fig.colorbar(im, ax=ax, label=("Amplitude [dB]" if db_scale else "Magnitude"))
+        label = colorbar_label or (f"Amplitude [dB re {ref_Pa}]" if db_scale else "Magnitude")
+        fig.colorbar(im, ax=ax, label=label)
     plt.tight_layout()
 
     if plot is None:

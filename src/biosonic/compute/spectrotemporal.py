@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+from typing import Any, Dict, List, Literal, Optional, Tuple, Union, get_args
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -14,15 +14,21 @@ from .spectral import power_spectral_entropy
 from .temporal import temporal_entropy
 from .utils import window_signal
 
+AmplitudeRef = Literal["max", "1 uPa", "20 uPa"]
+
 
 def spectrogram(
     signal: AudioSignal,
     *,
+    n_fft: Optional[int] = None,
     window_length: int = 512,
     window: Union[str, ArrayLike] = "hann",
     overlap: float = 50,
     noisereduction: Optional[bool] = False,
     complex_output: bool = False,
+    db_scale: bool = False,
+    clipping_level: Optional[float] = None,
+    ref: Optional[AmplitudeRef] = "max"
 ) -> Tuple[NDArray[np.float32], NDArray[np.float32], NDArray[np.float32]]:
     """
     Compute the spectrogram of a waveform. Uses scipy.signal.stft and is oriented on seewave.
@@ -31,6 +37,8 @@ def spectrogram(
     ----------
     signal : AudioSignal
         Input signal object containing data and sampling rate.
+    n_fft : int, optional
+        Length of the FFT used, if None, defaults to `window_length`.
     window_length : int, optional
         Length of the window in samples. Must be even. Default is 512.
     window : str or tuple, optional
@@ -42,8 +50,15 @@ def spectrogram(
         Apply noise reduction:
         if True, subtract median from spectrogram values. Default is False.
     complex_output : bool, optional
-        If True, return the complex STFT result. If False, return magnitude. Default is False.
-
+        If True, return the complex STFT result. Will ignore `db_scale` if set to True. Default is False.
+    db_scale : bool, optional
+        If True, convert to dB scale. Uses `clipping_level` and `ref` for conversion if set. Default is False.
+    clipping_level : float, optional
+        Clipping level of your recording system for dB/Pa conversion (in dB re 1V/`ref`). Uses `ref` for conversion to dB if db_scale is True.
+        Otherwise, values will be converted to Pascal. Default is None.
+    ref: str, optional
+        Reference for dB/Pa conversion. Either "max", "1 uPa", or "20 uPa". If not "max", clipping_level must be set. Default is "max".
+    
     Returns
     -------
     Sx : np.ndarray
@@ -95,7 +110,7 @@ def spectrogram(
         window=window,
         nperseg=window_length,
         noverlap=noverlap,
-        nfft=window_length,
+        n_fft=n_fft if n_fft is not None else window_length,
         padded=False,
         boundary=None
     )
@@ -104,6 +119,25 @@ def spectrogram(
         return Sx, t, f
 
     S_real = np.abs(Sx)
+
+    if db_scale:
+        # transform to dB
+        if clipping_level is None and ref != "max":
+            raise ValueError("If 'db_scale' is True and 'ref' is not 'max', 'clipping_level' must be provided for dB conversion.")
+        if ref not in get_args(AmplitudeRef):
+            raise ValueError(f"Invalid 'ref' value {ref}. Must be one of: {get_args(AmplitudeRef)}.")
+
+        if ref == "max":
+            S_real = 20 * np.log10(S_real / np.max(S_real))
+        elif ref in ["1 uPa", "20 uPa"]:
+            S_real = clipping_level - 20 * np.log10(S_real)
+
+    elif clipping_level is not None:
+        if ref == "max":
+            raise ValueError("If 'clipping_level' is provided for Pascal conversion, 'ref' must be either '1 uPa' or '20 uPa'.")
+        # transform to Pascals
+        clipping_level_pa = 10 ** (clipping_level / 20) * (1e-6 if ref == "1 uPa" else 20e-6)
+        S_real = S_real * clipping_level_pa
 
     # Noise reduction
     if noisereduction is True:
@@ -248,7 +282,7 @@ def cepstral_coefficients(
         fbanks, _ = linear_filterbank(n_filters, window_length, signal.srate, fmin, fmax)
     elif filterbank_type == "log":
         # raise NotImplementedError("Log frequency scale is not yet implemented for cepstral coefficients in Version 0.")
-        fmin_corrected = 1e-6 if fmin == 0 else fmin
+        fmin_corrected = np.finfo(float).eps if fmin == 0 else fmin
         fbanks, _ = log_filterbank(n_filters, window_length, signal.srate, fmin_corrected, fmax, **kwargs)
     else:
         raise ValueError(f"Unknown filterbank_type: {filterbank_type}")

@@ -1,5 +1,5 @@
 import warnings
-from typing import Any, Literal, Optional, Tuple, Union
+from typing import Any, Literal, Optional, Tuple, Union, get_args
 
 import numpy as np
 from numpy.typing import NDArray
@@ -16,7 +16,7 @@ from .utils import (
 
 def spectrum(
     signal: AudioSignal,
-    nfft: Optional[int] = None,
+    n_fft: Optional[int] = None,
     *,
     mode: Union[str, int, float] = 'amplitude'
     ) -> Tuple[Optional[NDArray[np.float32]], NDArray[np.float32]]:
@@ -26,7 +26,7 @@ def spectrum(
     Parameters
     ----------
         signal : AudioSignal
-        nfft : int, optional
+        n_fft : int, optional
             Number of points in the FFT. If not provided, defaults to the length of the signal.
         mode : Union[str, int], default='amplitude'
             Specifies how to compute the spectrum:
@@ -51,16 +51,16 @@ def spectrum(
     """
     assert isinstance(signal, AudioSignal), "'signal' must be of type AudioSignal."
     freqs = None
-    if nfft is None:
-        nfft = len(signal.data)
+    if n_fft is None:
+        n_fft = len(signal.data)
 
     if len(signal.data) == 0:
         warnings.warn("Input signal is empty; returning an empty spectrum.", RuntimeWarning)
         return freqs, np.array([], dtype=np.float32)
 
     if signal.srate is not None:
-        freqs = fft.rfftfreq(nfft, d=1/signal.srate)
-    magnitude_spectrum = np.abs(fft.rfft(signal.data, n=nfft))
+        freqs = fft.rfftfreq(n_fft, d=1/signal.srate)
+    magnitude_spectrum = np.abs(fft.rfft(signal.data, n=n_fft))
 
     if isinstance(mode, str):
         mode = mode.lower()
@@ -412,7 +412,7 @@ def peak_frequency(signal: AudioSignal) -> Union[float, np.floating[Any]]:
 
 def power_spectral_entropy(
         signal: AudioSignal,
-        nfft: Optional[int] = None,
+        n_fft: Optional[int] = None,
         hop_overlap: int = 50,
         unit: Literal["bits", "nat", "dits", "bans", "hartleys"] = "bits",
         *args: Any,
@@ -426,7 +426,7 @@ def power_spectral_entropy(
 
     Args:
         signal : AudioSignal
-        nfft : int, optional
+        n_fft : int, optional
             Number of points in the FFT. If not provided, defaults to the length of the signal.
         unit : str, optional
             Desired unit of the entropy, determines the logarithmic base used for calculatein.
@@ -444,17 +444,92 @@ def power_spectral_entropy(
     """
     assert isinstance(signal, AudioSignal), "'signal' must be of type AudioSignal."
     assert isinstance(hop_overlap, int) and 0 <= hop_overlap < 100, "'hop_overlap' must be an integer between 0 and 100."
-    if nfft is None:
-        nfft = len(signal.data)
-    # _, psd = signal.welch(signal.data, signal.srate, nperseg=nfft, noverlap=nfft//hop_overlap)
+    if n_fft is None:
+        n_fft = len(signal.data)
+    # _, psd = signal.welch(signal.data, signal.srate, nperseg=n_fft, noverlap=n_fft//hop_overlap)
     # # returns psd - frequency spectrum squared and scaled by sum - unit is Pa^2/Hz
-    _, psd = spectrum(signal, nfft=nfft, mode="power")
+    _, psd = spectrum(signal, n_fft=n_fft, mode="power")
     psd = exclude_trailing_and_leading_zeros(psd)
     psd_sum: np.float32 = np.sum(psd)
     psd_norm = psd / psd_sum
     # Ensure no zero values in normalized power distribution because H is undefined with p=0
     psd_norm = psd_norm[psd_norm > 0]
     return shannon_entropy(psd_norm, unit, *args, **kwargs)
+
+
+AmplitudeMeaurements = Literal["rms", "peak", "p2p"]
+
+def signal_to_noise_ratio(
+        signal: AudioSignal,
+        noise: Optional[AudioSignal] = None,
+        time_bounds: Optional[Tuple[float, float]] = None,
+        amplitude_measurement: Optional[AmplitudeMeaurements] = "rms"
+    ) -> float:
+    """
+    Computes the signal-to-noise ratio of a signal using a given noise segment or the 
+    time bounds of noise inside the given signal.
+
+    Parameters
+    ----------
+        signal : AudioSignal
+        noise: Optional[AudioSignal]
+            If provided, the noise segment will be used to compute the SNR.
+        time_bounds: Optional[Tuple[float, float]]
+            If provided, the time bounds (in seconds) of the noise segment within the signal will 
+            be used to compute the SNR. The tuple should contain (start_time, end_time) in seconds.
+        amplitude_measurement: Optional[AmplitudeMeaurements]
+            Specifies how to measure the amplitude for SNR calculation.
+            Either "rms" (root mean square), "peak" (maximum absolute value), or "p2p" (peak-to-peak).
+            If not provided, defaults to "rms".
+
+    Returns
+    -------
+        float
+            Signal-to-noise ratio in decibels (dB).
+
+    Notes
+    -----
+        The SNR is calculated as 20 * log10(A_signal / A_noise), 
+        where A_signal is the amplitude of the signal and A_noise is the amplitude of the noise.
+        A higher SNR indicates a cleaner signal with less noise.
+
+    References
+    ----------
+
+    """
+    assert isinstance(signal, AudioSignal), "'signal' must be of type AudioSignal."
+    if len(signal.data) == 0:
+        raise ValueError("Input signal is empty; cannot compute SNR.")
+
+    if amplitude_measurement not in get_args(signal_to_noise_ratio.__annotations__['amplitude_measurement']):
+        raise ValueError(f"Invalid amplitude_measurement '{amplitude_measurement}'. Must be one of {get_args(AmplitudeMeaurements)}.")
+
+    if noise is None and time_bounds is None:
+        raise ValueError("Either 'noise' or 'time_bounds' must be provided to compute SNR.")
+    
+    if noise is not None:
+        assert isinstance(noise, AudioSignal), "'noise' must be of type AudioSignal."
+        if len(noise.data) == 0:
+            raise ValueError("Input noise signal is empty; cannot compute SNR.")
+
+    elif time_bounds is not None:
+        noise = signal.data[int(time_bounds[0]*signal.srate):int(time_bounds[1]*signal.srate)]
+
+    if amplitude_measurement == "rms":
+        amp_signal = np.sqrt(np.mean(signal.data**2))
+        amp_noise = np.sqrt(np.mean(noise.data**2))
+    elif amplitude_measurement == "peak":
+        amp_signal = np.max(np.abs(signal.data))
+        amp_noise = np.max(np.abs(noise.data))
+    elif amplitude_measurement == "p2p":
+        amp_signal = np.ptp(signal.data)
+        amp_noise = np.ptp(noise.data)
+
+    if amp_noise == 0:
+        raise ValueError("Estimated noise amplitude is zero; cannot compute SNR.")
+
+    snr = 20 * np.log10(amp_signal / amp_noise)
+    return snr
 
 
 def spectral_features(signal: AudioSignal) -> dict[str, float | np.floating[Any]]:
