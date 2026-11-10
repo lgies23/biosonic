@@ -57,7 +57,7 @@ def plot_spectrogram(
     db_scale : bool, optional
         Whether to convert the spectrogram to decibel scale. Default is True.
     db_ref : float or None
-        Reference for dB scaling (max if None). 
+        Reference for dB scaling (max if None).
         Treated as the clipping level of the recording system in dB re 1V/`ref_Pa`.
     ref_Pa : {"max", "1 uPa", "20 uPa"}, optional
         Reference for dB/Pa conversion. Either "max", "1 uPa", or "20 uPa". If not "max", `db_ref` must be provided. Default is "max".

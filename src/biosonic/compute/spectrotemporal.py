@@ -1,12 +1,10 @@
-from typing import Any, Dict, List, Literal, Optional, Tuple, Union, get_args
+from typing import Any, Dict, Literal, Optional, Tuple, Union, get_args
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 from scipy import signal as sp_signal
 from scipy.fft import fft, ifft, rfft
 from scipy.fftpack import dct
-from scipy.linalg import solve
-from scipy.spatial.distance import cdist
 
 from ..filter import linear_filterbank, log_filterbank, mel_filterbank
 from ..handle import AudioSignal
@@ -58,7 +56,7 @@ def spectrogram(
         Otherwise, values will be converted to Pascal. Default is None.
     ref: str, optional
         Reference for dB/Pa conversion. Either "max", "1 uPa", or "20 uPa". If not "max", clipping_level must be set. Default is "max".
-    
+
     Returns
     -------
     Sx : np.ndarray
@@ -490,7 +488,6 @@ def dominant_frequencies(
 
 # --------- Tokuda ----------
 # https://www.ritsumei.ac.jp/~isao/NLM/
-
 
 
 # TODO Modulation spectra

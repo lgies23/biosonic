@@ -127,6 +127,7 @@ def quartiles(signal: AudioSignal) -> Tuple[float, float, float]:
 
     return frequencies[np.searchsorted(cdf, 0.25)], frequencies[np.searchsorted(cdf, 0.5)], frequencies[np.searchsorted(cdf, 0.75)]
 
+
 def bandwidth(
     signal: AudioSignal,
     threshold: int = -10,
@@ -145,12 +146,12 @@ def bandwidth(
     Returns
     -------
         int
-            Bandwidth of the signal in Hz.         
+            Bandwidth of the signal in Hz.
     """
     assert isinstance(signal, AudioSignal), "bandwidth: 'signal' must be of type AudioSignal."
     if not np.any(signal.data):
         raise ValueError("bandwidth: Signal is empty.")
-    
+
     freqs, ps = spectrum(signal, mode="power")
     bw = freqs[ps >= np.max(ps) * 10**(threshold / 10)]
     return bw[-1] - bw[0]
@@ -487,6 +488,7 @@ def power_spectral_entropy(
 
 AmplitudeMeaurements = Literal["rms", "peak", "p2p"]
 
+
 def signal_to_noise_ratio(
         signal: AudioSignal,
         noise: Optional[AudioSignal] = None,
@@ -494,7 +496,7 @@ def signal_to_noise_ratio(
         amplitude_measurement: Optional[AmplitudeMeaurements] = "rms"
     ) -> float:
     """
-    Computes the signal-to-noise ratio of a signal using a given noise segment or the 
+    Computes the signal-to-noise ratio of a signal using a given noise segment or the
     time bounds of noise inside the given signal.
 
     Parameters
@@ -503,7 +505,7 @@ def signal_to_noise_ratio(
         noise: Optional[AudioSignal]
             If provided, the noise segment will be used to compute the SNR.
         time_bounds: Optional[Tuple[float, float]]
-            If provided, the time bounds (in seconds) of the noise segment within the signal will 
+            If provided, the time bounds (in seconds) of the noise segment within the signal will
             be used to compute the SNR. The tuple should contain (start_time, end_time) in seconds.
         amplitude_measurement: Optional[AmplitudeMeaurements]
             Specifies how to measure the amplitude for SNR calculation.
@@ -517,7 +519,7 @@ def signal_to_noise_ratio(
 
     Notes
     -----
-        The SNR is calculated as 20 * log10(A_signal / A_noise), 
+        The SNR is calculated as 20 * log10(A_signal / A_noise),
         where A_signal is the amplitude of the signal and A_noise is the amplitude of the noise.
         A higher SNR indicates a cleaner signal with less noise.
 
@@ -534,7 +536,7 @@ def signal_to_noise_ratio(
 
     if noise is None and time_bounds is None:
         raise ValueError("Either 'noise' or 'time_bounds' must be provided to compute SNR.")
-    
+
     if noise is not None:
         assert isinstance(noise, AudioSignal), "'noise' must be of type AudioSignal."
         if len(noise.data) == 0:

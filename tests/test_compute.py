@@ -13,13 +13,13 @@ def test_amplitude_envelope():
 
 
 def test_bandwidth():
-    from biosonic.compute.spectral import bandwidth, spectrum
+    from biosonic.compute.spectral import bandwidth
     from biosonic.compute.utils import AudioSignal
 
     # basic test with simple signal
     sr = 10000
     t = np.linspace(0, 1, sr)
-    arr = np.sin(2* np.pi * 500 * t) + np.sin(2 * np.pi * 300 * t) + 0.5 * np.sin(2 * np.pi * 200 * t)
+    arr = np.sin(2 * np.pi * 500 * t) + np.sin(2 * np.pi * 300 * t) + 0.5 * np.sin(2 * np.pi * 200 * t)
 
     sig = AudioSignal(arr, sr)
     bw = bandwidth(sig)
@@ -33,7 +33,7 @@ def test_bandwidth():
     assert bw != bw2
 
     # check with wrong signal type
-    sig = np.linspace(0,1,100)
+    sig = np.linspace(0, 1, 100)
     with pytest.raises(AssertionError, match="bandwidth: 'signal' must be of type AudioSignal."):
         bandwidth(sig)
 
