@@ -127,6 +127,36 @@ def quartiles(signal: AudioSignal) -> Tuple[float, float, float]:
 
     return frequencies[np.searchsorted(cdf, 0.25)], frequencies[np.searchsorted(cdf, 0.5)], frequencies[np.searchsorted(cdf, 0.75)]
 
+def bandwidth(
+    signal: AudioSignal,
+    threshold: int = -10,
+    ) -> float:
+    """
+    Compute the bandwidth of a signal based on its power spectrum.
+    Uses a dB threshold.
+
+    Parameters
+    ----------
+        signal : AudioSignal
+            Input signal.
+        threshold : int, optional
+            Threshold in dB below the peak power to define the bandwidth. Default is -10 dB.
+
+    Returns
+    -------
+        int
+            Bandwidth of the signal in Hz.         
+    """
+    assert isinstance(signal, AudioSignal), "'signal' must be of type AudioSignal."
+    if len(signal.data) == 0:
+        raise ValueError("Input signal is empty; cannot compute bandwidth.")
+
+    freqs, ps = spectrum(signal, mode="power")
+    bw = freqs[ps >= np.max(ps) * 10**(threshold / 10)]
+    if len(bw) == 0:
+        raise ValueError("No frequencies found above the specified threshold; cannot compute bandwidth.")
+    return bw[-1] - bw[0]
+
 
 def flatness(signal: AudioSignal) -> Union[float, np.floating[Any]]:
     """
@@ -308,7 +338,7 @@ def variance(signal: AudioSignal) -> Union[float, np.floating[Any]]:
     assert isinstance(signal, AudioSignal), "'signal' must be of type AudioSignal."
     _, variance_, _, _ = spectral_moments(signal)
 
-    return variance_  # TODO change to variance and let people define bandwidth through percentiles
+    return variance_
 
 
 def skewness(signal: AudioSignal) -> Union[float, np.floating[Any]]:
@@ -344,7 +374,7 @@ def skewness(signal: AudioSignal) -> Union[float, np.floating[Any]]:
 def kurtosis(signal: AudioSignal) -> Union[float, np.floating[Any]]:
     r"""
     Compute the spectral kurtosis (fourth spectral moment) of a signal.
-    The skewness describes the 'peakedness' of the spectrum
+    The kurtosis describes the 'peakedness' of the spectrum
     and is calculated as
 
         .. math::
@@ -532,12 +562,16 @@ def signal_to_noise_ratio(
     return snr
 
 
-def spectral_features(signal: AudioSignal) -> dict[str, float | np.floating[Any]]:
+def spectral_features(signal: AudioSignal, bw_kwargs, pse_kwargs) -> dict[str, float | np.floating[Any]]:
     """
     Extracts a set of spectral features from a signal.
 
     Args:
         signal : AudioSignal
+        bw_kwargs : dict
+            Additional keyword arguments to be passed to the `bandwidth` function.
+        pse_kwargs : dict
+            Additional keyword arguments to be passed to the `power_spectral_entropy` function.
 
     Returns:
         dict
@@ -549,7 +583,7 @@ def spectral_features(signal: AudioSignal) -> dict[str, float | np.floating[Any]
         "spectral_centroid": float,
         "spectral_skew": float,
         "spectral_kurtosis": float,
-        "spectral_sd": float,
+        "spectral_variance": float,
         "peak_frequency": float,
         "pse": float
         }
@@ -563,13 +597,14 @@ def spectral_features(signal: AudioSignal) -> dict[str, float | np.floating[Any]
         "fq_q1": fq_q1_bin,
         "fq_median": fq_median_bin,
         "fq_q3": fq_q3_bin,
+        "bandwidth": bandwidth(signal, **bw_kwargs),
         "spectral_flatness": flatness(signal),
         "spectral_centroid": centroid(signal),
-        "spectral_sd": variance(signal),
+        "spectral_variance": variance(signal),
         "spectral_skew": skewness(signal),
         "spectral_kurtosis": kurtosis(signal),
         "peak_frequency": peak_frequency(signal),
-        "pse": power_spectral_entropy(signal)[0]
+        "pse": power_spectral_entropy(signal, **pse_kwargs)[0]
     }
 
     return features
