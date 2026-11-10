@@ -12,6 +12,39 @@ def test_amplitude_envelope():
     return True
 
 
+def test_bandwidth():
+    from biosonic.compute.spectral import bandwidth, spectrum
+    from biosonic.compute.utils import AudioSignal
+
+    # basic test with simple signal
+    sr = 10000
+    t = np.linspace(0, 1, sr)
+    arr = np.sin(2* np.pi * 500 * t) + np.sin(2 * np.pi * 300 * t) + 0.5 * np.sin(2 * np.pi * 200 * t)
+
+    sig = AudioSignal(arr, sr)
+    bw = bandwidth(sig)
+    assert isinstance(bw, float)
+    assert np.isclose(bw, 300, rtol=0.05)
+
+    # basic test with different threshold value - should only detect two full mag peaks
+    bw2 = bandwidth(sig, threshold=-3)
+    assert isinstance(bw2, float)
+    assert np.isclose(bw2, 200, rtol=0.05)
+    assert bw != bw2
+
+    # check with wrong signal type
+    sig = np.linspace(0,1,100)
+    with pytest.raises(AssertionError, match="bandwidth: 'signal' must be of type AudioSignal."):
+        bandwidth(sig)
+
+    # check with no data
+    arr = np.zeros(sr)
+    sig = AudioSignal(arr, sr)
+    with pytest.raises(ValueError, match="bandwidth: Signal is empty."):
+        bw = bandwidth(sig)
+        print(bw)
+
+
 def test_duration():
     from biosonic.compute.temporal import duration
     # check basic duration calculation (no silence exclusion)

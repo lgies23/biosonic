@@ -110,7 +110,7 @@ def spectrogram(
         window=window,
         nperseg=window_length,
         noverlap=noverlap,
-        n_fft=n_fft if n_fft is not None else window_length,
+        nfft=n_fft if n_fft is not None else window_length,
         padded=False,
         boundary=None
     )

@@ -147,14 +147,12 @@ def bandwidth(
         int
             Bandwidth of the signal in Hz.         
     """
-    assert isinstance(signal, AudioSignal), "'signal' must be of type AudioSignal."
-    if len(signal.data) == 0:
-        raise ValueError("Input signal is empty; cannot compute bandwidth.")
-
+    assert isinstance(signal, AudioSignal), "bandwidth: 'signal' must be of type AudioSignal."
+    if not np.any(signal.data):
+        raise ValueError("bandwidth: Signal is empty.")
+    
     freqs, ps = spectrum(signal, mode="power")
     bw = freqs[ps >= np.max(ps) * 10**(threshold / 10)]
-    if len(bw) == 0:
-        raise ValueError("No frequencies found above the specified threshold; cannot compute bandwidth.")
     return bw[-1] - bw[0]
 
 
