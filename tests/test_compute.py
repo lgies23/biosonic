@@ -67,16 +67,16 @@ def test_SNR():
     assert snr_p2p != snr_rms
     assert snr_p2p != snr_p
     assert snr_p != snr_rms
-    assert snr_rms < snr_p # because peak overestimates due to asymmetric amp
-    assert snr_p2p < snr_p # because peak overestimates due to asymmetric amp
+    assert snr_rms < snr_p  # because peak overestimates due to asymmetric amp
+    assert snr_p2p < snr_p  # because peak overestimates due to asymmetric amp
 
     # test with time bounds
     sig = sig + noise
     sig = AudioSignal(np.append(noise, sig), sr)
-    snr_rms = SNR(sig, time_bounds=(0,1))
-    snr_p = SNR(sig, time_bounds=(0,1), amplitude_measurement="peak")
-    snr_p2p = SNR(sig, time_bounds=(0,1), amplitude_measurement="p2p")
-    
+    snr_rms = SNR(sig, time_bounds=(0, 1))
+    snr_p = SNR(sig, time_bounds=(0, 1), amplitude_measurement="peak")
+    snr_p2p = SNR(sig, time_bounds=(0, 1), amplitude_measurement="p2p")
+
     # test with wrong measurement arg
     with pytest.raises(ValueError, match="Invalid amplitude_measurement 'test'. Must be one of"):
         SNR(sig, noise_as, amplitude_measurement="test")
@@ -160,6 +160,7 @@ def test_temporal_kurtosis():
 
 def test_spectrum():
     from biosonic.compute.spectral import spectrum
+
     # basic amplitude spectrum
     t = np.linspace(0, 1.0, 100, endpoint=False)
     arr = np.sin(2 * np.pi * 50.0 * t)
@@ -268,6 +269,7 @@ def test_spectrogram():
 
 def test_spectral_quartiles(monkeypatch):
     from biosonic.compute.spectral import quartiles
+
     # basic sinosoid
     sr = 1000
     t = np.linspace(0, 1, sr, endpoint=False)
@@ -300,6 +302,7 @@ def test_spectral_quartiles(monkeypatch):
 
 def test_flatness():
     from biosonic.compute.spectral import flatness
+
     # basic sinusoid
     sr = 1000
     t = np.linspace(0, 1, sr, endpoint=False)

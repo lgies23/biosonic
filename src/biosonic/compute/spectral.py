@@ -548,9 +548,9 @@ def SNR(
         amp_signal = np.max(np.abs(signal.data))
         amp_noise = np.max(np.abs(noise.data))
     elif amplitude_measurement == "p2p":
-        amp_signal = np.abs(np.ptp(signal.data)) # returns negative number if signed
+        amp_signal = np.abs(np.ptp(signal.data))  # returns negative number if signed
         amp_noise = np.abs(np.ptp(noise.data))
-        
+
     if amp_noise == 0:
         raise ValueError("Estimated noise amplitude is zero; cannot compute SNR.")
 
