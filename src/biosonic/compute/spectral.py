@@ -489,7 +489,7 @@ def power_spectral_entropy(
 AmplitudeMeaurements = Literal["rms", "peak", "p2p"]
 
 
-def signal_to_noise_ratio(
+def SNR(
         signal: AudioSignal,
         noise: Optional[AudioSignal] = None,
         time_bounds: Optional[Tuple[float, float]] = None,
@@ -522,16 +522,12 @@ def signal_to_noise_ratio(
         The SNR is calculated as 20 * log10(A_signal / A_noise),
         where A_signal is the amplitude of the signal and A_noise is the amplitude of the noise.
         A higher SNR indicates a cleaner signal with less noise.
-
-    References
-    ----------
-
     """
     assert isinstance(signal, AudioSignal), "'signal' must be of type AudioSignal."
     if len(signal.data) == 0:
         raise ValueError("Input signal is empty; cannot compute SNR.")
 
-    if amplitude_measurement not in get_args(signal_to_noise_ratio.__annotations__['amplitude_measurement']):
+    if amplitude_measurement not in get_args(AmplitudeMeaurements):
         raise ValueError(f"Invalid amplitude_measurement '{amplitude_measurement}'. Must be one of {get_args(AmplitudeMeaurements)}.")
 
     if noise is None and time_bounds is None:
@@ -543,7 +539,7 @@ def signal_to_noise_ratio(
             raise ValueError("Input noise signal is empty; cannot compute SNR.")
 
     elif time_bounds is not None:
-        noise = signal.data[int(time_bounds[0]*signal.srate):int(time_bounds[1]*signal.srate)]
+        noise = AudioSignal(signal.data[int(time_bounds[0]*signal.srate):int(time_bounds[1]*signal.srate)], signal.srate)
 
     if amplitude_measurement == "rms":
         amp_signal = np.sqrt(np.mean(signal.data**2))
@@ -552,9 +548,9 @@ def signal_to_noise_ratio(
         amp_signal = np.max(np.abs(signal.data))
         amp_noise = np.max(np.abs(noise.data))
     elif amplitude_measurement == "p2p":
-        amp_signal = np.ptp(signal.data)
-        amp_noise = np.ptp(noise.data)
-
+        amp_signal = np.abs(np.ptp(signal.data)) # returns negative number if signed
+        amp_noise = np.abs(np.ptp(noise.data))
+        
     if amp_noise == 0:
         raise ValueError("Estimated noise amplitude is zero; cannot compute SNR.")
 

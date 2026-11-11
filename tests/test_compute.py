@@ -3,6 +3,8 @@ import unittest
 import numpy as np
 import pytest
 
+from biosonic.handle import AudioSignal
+
 
 def test_amplitude_envelope():
     # from biosonic.compute.temporal import amplitude_envelope
@@ -14,7 +16,6 @@ def test_amplitude_envelope():
 
 def test_bandwidth():
     from biosonic.compute.spectral import bandwidth
-    from biosonic.compute.utils import AudioSignal
 
     # basic test with simple signal
     sr = 10000
@@ -45,10 +46,50 @@ def test_bandwidth():
         print(bw)
 
 
+def test_SNR():
+    from biosonic.compute.spectral import SNR
+
+    # test with noise snippet
+    sr = 1000
+    t = np.linspace(0, 1, sr)
+    sig = np.sin(2*np.pi*50*t)
+    neg_gain = 0.4
+    sig = np.where(sig > 0, sig, neg_gain * sig)
+    noise = 0.1 * np.random.uniform(-1, 1, sr)
+    sig_as = AudioSignal(sig + noise, sr)
+    noise_as = AudioSignal(noise, sr)
+    snr_rms = SNR(sig_as, noise_as)
+    snr_p = SNR(sig_as, noise_as, amplitude_measurement="peak")
+    snr_p2p = SNR(sig_as, noise_as, amplitude_measurement="p2p")
+    assert np.isclose(snr_rms, 20*np.log10(0.5/0.05), rtol=0.1)
+    assert np.isclose(snr_p, 20*np.log10(1/0.1), rtol=0.1)
+    assert np.isclose(snr_p2p, 20*np.log10(1.4/0.2), rtol=0.1)
+    assert snr_p2p != snr_rms
+    assert snr_p2p != snr_p
+    assert snr_p != snr_rms
+    assert snr_rms < snr_p # because peak overestimates due to asymmetric amp
+    assert snr_p2p < snr_p # because peak overestimates due to asymmetric amp
+
+    # test with time bounds
+    sig = sig + noise
+    sig = AudioSignal(np.append(noise, sig), sr)
+    snr_rms = SNR(sig, time_bounds=(0,1))
+    snr_p = SNR(sig, time_bounds=(0,1), amplitude_measurement="peak")
+    snr_p2p = SNR(sig, time_bounds=(0,1), amplitude_measurement="p2p")
+    
+    # test with wrong measurement arg
+    with pytest.raises(ValueError, match="Invalid amplitude_measurement 'test'. Must be one of"):
+        SNR(sig, noise_as, amplitude_measurement="test")
+
+    # test with missing args
+    with pytest.raises(ValueError, match="Either 'noise' or 'time_bounds' must be provided to compute SNR."):
+        SNR(sig)
+
+
 def test_duration():
     from biosonic.compute.temporal import duration
+
     # check basic duration calculation (no silence exclusion)
-    from biosonic.compute.utils import AudioSignal
     signal = AudioSignal(np.array([1, 2, 3, 4, 5], dtype=np.float64), 10)
     expected = 0.5  # 5 samples / 10 samples per second
     assert duration(signal) == expected
@@ -59,7 +100,6 @@ def test_duration():
         ], dtype=np.float64)
     print(len(arr))
     signal = AudioSignal(arr, 100)
-    # For this signal, 1% trimming is equivalent to trimming zeros
     assert duration(signal, silence_threshold=0.15, timestep=0.01, window_length=3) == 0.2
 
     # check invalid sample rate
@@ -74,15 +114,15 @@ def test_duration():
 
 def test_temporal_quartiles():
     from biosonic.compute.temporal import quartiles
+
     # check basic case
-    from biosonic.compute.utils import AudioSignal
     signal = AudioSignal(np.array([0, 1, 2, 3, 2, 1, 0], dtype=np.float64), 10)
     q1, median, q3 = quartiles(signal)
     assert 0 <= q1 < median < q3 <= len(signal.data) / signal.srate
     # TODO check actual values
 
     # check with a longer signal
-    arr = np.array([0] * 10 + [1] * 80 + [0] * 10, dtype=np.float64)  # 100 samples
+    arr = np.array([0] * 10 + [1] * 80 + [0] * 10, dtype=np.float64)
     signal = AudioSignal(arr, 20)
     q1, median, q3 = quartiles(signal)
     assert 0 <= q1 < median < q3 <= 5
@@ -121,7 +161,6 @@ def test_temporal_kurtosis():
 def test_spectrum():
     from biosonic.compute.spectral import spectrum
     # basic amplitude spectrum
-    from biosonic.compute.utils import AudioSignal
     t = np.linspace(0, 1.0, 100, endpoint=False)
     arr = np.sin(2 * np.pi * 50.0 * t)
     signal = AudioSignal(arr, 100)
@@ -165,7 +204,6 @@ def test_spectrum():
 
 def test_peak_frequency():
     from biosonic.compute.spectral import peak_frequency
-    from biosonic.compute.utils import AudioSignal
     sampling_rate = 1000
 
     # check single sine wave
@@ -211,7 +249,6 @@ def test_peak_frequency():
 
 def test_spectrogram():
     from biosonic.compute.spectrotemporal import spectrogram
-    from biosonic.compute.utils import AudioSignal
     sr = 44100
     duration = 1.0
     t = np.linspace(0, duration, int(sr * duration), endpoint=False)
@@ -232,7 +269,6 @@ def test_spectrogram():
 def test_spectral_quartiles(monkeypatch):
     from biosonic.compute.spectral import quartiles
     # basic sinosoid
-    from biosonic.compute.utils import AudioSignal
     sr = 1000
     t = np.linspace(0, 1, sr, endpoint=False)
     arr = np.sin(2 * np.pi * 20 * t)
@@ -265,7 +301,6 @@ def test_spectral_quartiles(monkeypatch):
 def test_flatness():
     from biosonic.compute.spectral import flatness
     # basic sinusoid
-    from biosonic.compute.utils import AudioSignal
     sr = 1000
     t = np.linspace(0, 1, sr, endpoint=False)
     arr = np.sin(2 * np.pi * 100 * t)
@@ -294,7 +329,6 @@ def test_flatness():
 
 def test_variance():
     from biosonic.compute.spectral import variance
-    from biosonic.compute.utils import AudioSignal
 
     # constant signal
     arr = np.array([3, 3, 3, 3], dtype=np.float64)
@@ -318,7 +352,6 @@ def test_variance():
 
 def test_centroid():
     from biosonic.compute.spectral import centroid
-    from biosonic.compute.utils import AudioSignal
 
     t = np.linspace(0, 1, 1000, endpoint=False)
     arr = np.sin(2 * np.pi * 100 * t)
@@ -339,7 +372,6 @@ from biosonic.compute.spectrotemporal import dominant_frequencies
 class TestDominantFrequencies(unittest.TestCase):
 
     def setUp(self):
-        from biosonic.compute.utils import AudioSignal
         self.sample_rate = 1000  # Hz
         t = np.linspace(0, 1.0, self.sample_rate, endpoint=False)
 
@@ -396,7 +428,7 @@ class TestDominantFrequencies(unittest.TestCase):
             dominant_frequencies(self.sine_wave, n_freqs=3, min_height=-2, min_distance=-4, min_prominence=-5)
 
 
-from biosonic.compute.utils import AudioSignal, hz_to_mel
+from biosonic.compute.utils import hz_to_mel
 
 
 class TestHzToMel(unittest.TestCase):
