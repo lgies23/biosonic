@@ -555,31 +555,34 @@ def boersma(
         else:
             local_peak = np.max(np.abs(frame))
 
-        # 3.3 see 3.11
+        if local_peak != 0:
+            # 3.3 see 3.11
 
-        # 3.4 multiply by window function
-        # windowed_frame = frame * window  # TODO Window before or after local_peak??
-        windowed_frame = frame
+            # 3.4 multiply by window function
+            # windowed_frame = frame * window  # TODO Window before or after local_peak??
+            windowed_frame = frame
 
-        # 3.5-3.9
-        lag_domain = _autocorr(windowed_frame, pad_width_for_pow2)
+            # 3.5-3.9
+            lag_domain = _autocorr(windowed_frame, pad_width_for_pow2)
 
-        # 3.10 divide by autocorrelation of window
-        sampled_autocorr = lag_domain / (lag_domain[0] * autocorr_hann)
+            # 3.10 divide by autocorrelation of window
+            sampled_autocorr = lag_domain / (lag_domain[0] * autocorr_hann)
 
-        # only include up to half the window length because unreliable above (p. 100, fig)
-        sampled_autocorr = sampled_autocorr[:(window_length_samples//2)]
+            # only include up to half the window length because unreliable above (p. 100, fig)
+            sampled_autocorr = sampled_autocorr[:(window_length_samples//2)]
 
-        # 3.11 find places and heights of maxima
-        voiced_candidates = _find_f0_candidates(
-                sampled_autocorr,
-                signal.srate,
-                min_f0,
-                max_lag,
-                max_candidates,
-                voicing_thresh,
-                octave_cost
-            )
+            # 3.11 find places and heights of maxima
+            voiced_candidates = _find_f0_candidates(
+                    sampled_autocorr,
+                    signal.srate,
+                    min_f0,
+                    max_lag,
+                    max_candidates,
+                    voicing_thresh,
+                    octave_cost
+                )
+        else:
+            voiced_candidates = []
 
         candidates = [(0.0, 0.0)] + voiced_candidates
         all_candidates.append(candidates)
