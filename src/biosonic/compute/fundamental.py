@@ -232,14 +232,14 @@ def _find_f0_candidates(
             dr = 0.5 * (ac[lag + 1] - ac[lag - 1])
             d2r = 2 * ac[lag] - ac[lag - 1] - ac[lag + 1]
             refined_lag = lag + dr / d2r
-            # TODO Reenable?
+            # TODO for interpolation: reenable
             # # Use sinc interpolation for sub-sample lag refinement
             # refined_lag, _ = _improve_sinc_maximum(ac, float(lag), max_depth)
 
             # cost function (Boersma 1993, eq 26)
             # r_tau = _sinc_interpolation(ac, refined_lag, max_depth)
             r_tau = ac[lag]
-            if r_tau > 1:  # TODO Not sure if this ever happens, but Praat does it?
+            if r_tau > 1:  # Following Praat; can probably only happen due to interpolation
                 r_tau = 1 / r_tau
             f0 = sr / refined_lag
 
@@ -396,8 +396,7 @@ def boersma(
         octave_cost: float = 0.01,
         octave_jump_cost: float = 0.35,
         voiced_unvoiced_cost: float = 0.14,
-        match_praat: bool = True,     # TODO Document
-        very_accurate: bool = False,  # TODO Document
+        match_praat: bool = True,
         plot: bool = False,
         **kwargs: Any
     ) -> Tuple[ArrayLike, ArrayLike, List[List[Tuple[float, float]]], ArrayLike]:
@@ -426,6 +425,10 @@ def boersma(
         Cost for octave jumps in dynamic programming. Default is 0.35.
     voiced_unvoiced_cost : float, optional
         Cost for voiced/unvoiced transitions in dynamic programming. Default is 0.14.
+    match_praat : bool, optional
+        Whether to closely match Praat's framing and windowing choices (True) or
+        follow the conventions used in other biosonic functionality (False). This
+        mainly affects the time of the f0 estimates. Default is True.
     plot : bool, optional
         If True, plot the f0 track on a spectrogram. Default is False.
     **kwargs : Any
@@ -442,6 +445,13 @@ def boersma(
     intensities : np.ndarray
         Array of frame intensities (relative to global peak).
 
+    Notes
+    -----
+    The current implementation does not implement the sinc-based interpolation
+    present in the article by Boersma (1993) and implemented in Praat. This means
+    that, especially for higher f0 candidates, the estimated frequencies can
+    minimally diverge from the ones calculated by Praat.
+
     References
     ----------
     1. Boersma P. 1993 Accurate short-term analysis of the fundamental
@@ -451,12 +461,12 @@ def boersma(
        nonverbal vocalizations. Behavior Research Methods, 51(2), 778-792.
     """
     assert isinstance(signal, AudioSignal), "'signal' must be of type AudioSignal."
-    assert not very_accurate, "very_accurate not yet implemented"  # TODO ?
 
     # Constants for AC (not "very exact") method:
     periods_per_window = 3  # three periods of minimum frequency
-    brent_depth = 70  # 70 samples of sinc interpolation  # TODO: Use  # noqa: F841
-    interpolation_depth = 0.5  # TODO: Forgot what this is  # noqa: F841
+    # Constant related to interpolation, currently not used:
+    # brent_depth = 70  # 70 samples of sinc interpolation
+    interpolation_depth = 0.5
 
     assert signal.data.ndim == 1
 
@@ -524,7 +534,7 @@ def boersma(
         window = windows.get_window("hann", window_length_samples, fftbins=False)
     autocorr_hann = _autocorr(window, pad_width_for_pow2)
     autocorr_hann /= autocorr_hann[0]  # Or np.max(autocorr_hann), but that's should be the same
-    # TODO: brent_imax?
+    # TODO for interpolation: calculate brent_imax
 
     all_candidates = []
     intensities = []
