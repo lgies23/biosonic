@@ -1,5 +1,5 @@
 import numpy as np
-import parselmouth
+# import parselmouth  # See below
 import pytest
 
 from biosonic.compute.fundamental import boersma
@@ -38,6 +38,11 @@ def test_boersma_matches_parselmouth(
     max_f0: int,
     timestep: float,
 ):
+    # Parselmouth pre-built wheels are currently not available on 3.15.
+    # So we don't install it on 3.15 (see pyproject.toml), and can't run
+    # this test there.
+    parselmouth = pytest.importorskip("parselmouth")
+
     # Load audio
     audio_signal: AudioSignal = read_wav(wav_path)
     sound = parselmouth.Sound(wav_path)
