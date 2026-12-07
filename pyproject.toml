@@ -70,7 +70,7 @@ flake8 = "*"
 isort = "*"
 pre-commit = "*"
 twine = "*"
-praat-parselmouth = "*"
+praat-parselmouth = { version = "*", python = "<3.15"}  # Reenable when Parselmouth has 3.15 wheels (should be soon, I hope)
 nbsphinx = "*"
 sphinx-autodoc-typehints = "*"
 ipykernel = "*"
